@@ -1,0 +1,23 @@
+{
+    "_links": {
+        "wallet:operator-accounts": {
+            "href": "http://localhost:8091/api/account/operator",
+            "title": "Operator account collection resource"
+        },
+        "wallet:customer-accounts": {
+            "href": "http://localhost:8091/api/account/customer",
+            "title": "Customer account collection resource"
+        },
+        "wallet:actuators": {
+            "href": "http://localhost:8091/actuator",
+            "title": "Spring boot actuators"
+        },
+        "curies": [
+            {
+                "href": "https://betting-system.cloudneutral.se/rels/{rel}",
+                "name": "wallet",
+                "templated": true
+            }
+        ]
+    }
+}

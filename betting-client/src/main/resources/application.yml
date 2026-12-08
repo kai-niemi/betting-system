@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: betting-client
+  main:
+    web-application-type: none
+  jackson:
+    deserialization:
+      # Keep the scale of monetary amounts, 150.00 rather than 150.0
+      use-big-decimal-for-floats: true
+  #############################
+  shell:
+    command:
+      version:
+        enabled: true
+        showBuildName: true
+        showGitBranch: true
+    interactive:
+      enabled: true
+    history:
+      name: .log/betting-client.history
+#############################
+logging:
+  level:
+    root: WARN
+#############################
+app:
+  api:
+    # The only URI the client knows, everything else is discovered by following links
+    customer-root-uri: http://localhost:8090/
+    wallet-root-uri: http://localhost:8091/
+    wagering-root-uri: http://localhost:8092/

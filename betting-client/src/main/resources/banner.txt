@@ -1,0 +1,4 @@
+${AnsiColor.BRIGHT_MAGENTA}${application.title:Betting Client}${application.formatted-version} powered by Spring Boot${spring-boot.formatted-version}
+${AnsiColor.BRIGHT_YELLOW} Customer API: ${AnsiColor.BRIGHT_GREEN}${app.api.customer-root-uri}${AnsiColor.DEFAULT}
+${AnsiColor.BRIGHT_YELLOW}   Wallet API: ${AnsiColor.BRIGHT_GREEN}${app.api.wallet-root-uri}${AnsiColor.DEFAULT}
+${AnsiColor.BRIGHT_YELLOW} Wagering API: ${AnsiColor.BRIGHT_GREEN}${app.api.wagering-root-uri}${AnsiColor.DEFAULT}

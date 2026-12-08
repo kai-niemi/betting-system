@@ -1,0 +1,52 @@
+{
+    "_links": {
+        "self": {
+            "href": "http://localhost:8092/api/placement"
+        },
+        "wagering:bet-placement": {
+            "href": "http://localhost:8092/api/placement",
+            "title": "Submit this form to place bet"
+        },
+        "describedby": {
+            "href": "http://localhost:8092/profiles/placement"
+        },
+        "curies": [
+            {
+                "href": "https://betting-system.cloudneutral.se/rels/{rel}",
+                "name": "wagering",
+                "templated": true
+            }
+        ]
+    },
+    "customerId": "0b96105e-8925-4865-b7d1-ed94edf0dafa",
+    "raceId": "96488389-8af9-4263-9230-14b505d62c15",
+    "stake": {
+        "amount": 5.0,
+        "currency": "USD"
+    },
+    "betType": "win",
+    "_templates": {
+        "placeBet": {
+            "method": "POST",
+            "contentType": "application/json",
+            "properties": [
+                {
+                    "name": "betType",
+                    "required": true
+                },
+                {
+                    "name": "customerId",
+                    "required": true
+                },
+                {
+                    "name": "raceId",
+                    "required": true
+                },
+                {
+                    "name": "stake",
+                    "required": true
+                }
+            ]
+        }
+    }
+}

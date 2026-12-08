@@ -1,0 +1,43 @@
+{
+    "_embedded": {
+        "customer:customers": [
+            {
+                "id": "1b52ca9f-08e1-434a-8f1c-6586bf63583c",
+                "name": "shawna.woodward@betting.com",
+                "email": "Shawna Woodward",
+                "jurisdiction": "se",
+                "status": "approved",
+                "spendingBudget": {
+                    "amount": 1000.0,
+                    "currency": "USD"
+                },
+                "_links": {
+                    "self": {
+                        "href": "http://localhost:8090/api/customer/1b52ca9f-08e1-434a-8f1c-6586bf63583c"
+                    },
+                    "describedby": {
+                        "href": "http://localhost:8090/profiles/customer"
+                    }
+                }
+            }
+        ]
+    },
+    "_links": {
+        "self": {
+            "href": "http://localhost:8090/api/customer?page=0&size=2"
+        },
+        "curies": [
+            {
+                "href": "https://betting-system.cloudneutral.se/rels/{rel}",
+                "name": "customer",
+                "templated": true
+            }
+        ]
+    },
+    "page": {
+        "number": 0,
+        "size": 2,
+        "totalElements": 1,
+        "totalPages": 1
+    }
+}

@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:26257/wagering?sslmode=disable
+    username: root
+    password:
+  kafka:
+    bootstrap-servers: localhost:9092
+  flyway:
+    placeholders:
+      cdc-sink-url: kafka://kafka:29092
+app:
+  registration:
+    # Registrations from Malta are rejected and rolled back, to show the compensation path
+    # (scripts/smoke-test.sh relies on it)
+    blocked-jurisdictions: MT

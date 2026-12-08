@@ -1,0 +1,59 @@
+{
+    "_links": {
+        "self": {
+            "href": "http://localhost:8092/"
+        },
+        "wagering:actuators": {
+            "href": "http://localhost:8092/actuator",
+            "title": "Spring boot actuators"
+        },
+        "wagering:bets": {
+            "href": "http://localhost:8092/api/bet",
+            "title": "Collection of bets"
+        },
+        "wagering:bets-settled": {
+            "href": "http://localhost:8092/api/bet/settled",
+            "title": "Collection of settled bets"
+        },
+        "wagering:bets-unsettled": {
+            "href": "http://localhost:8092/api/bet/unsettled",
+            "title": "Collection of unsettled bets"
+        },
+        "wagering:races": {
+            "href": "http://localhost:8092/api/race",
+            "title": "Collection of races"
+        },
+        "wagering:races-settled": {
+            "href": "http://localhost:8092/api/race/settled",
+            "title": "Collection of races with settle bets"
+        },
+        "wagering:bet-placement": {
+            "href": "http://localhost:8092/api/placement",
+            "title": "Form template for placing a bet"
+        },
+        "wagering:bet-settlement": {
+            "href": "http://localhost:8092/api/settlement",
+            "title": "Settle bets for specified race or all"
+        },
+        "curies": [
+            {
+                "href": "https://betting-system.cloudneutral.se/rels/{rel}",
+                "name": "wagering",
+                "templated": true
+            }
+        ]
+    },
+    "_templates": {
+        "settleBets": {
+            "method": "POST",
+            "properties": [
+                {
+                    "name": "outcome",
+                    "readOnly": true,
+                    "required": true
+                }
+            ],
+            "target": "http://localhost:8092/api/settlement"
+        }
+    }
+}

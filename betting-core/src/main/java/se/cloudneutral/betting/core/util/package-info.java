@@ -1,0 +1,1 @@
+package se.cloudneutral.betting.core.util;

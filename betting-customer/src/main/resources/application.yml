@@ -1,0 +1,117 @@
+########################
+# Spring boot properties
+# http://docs.spring.io/spring-boot/docs/current/reference/html/common-application-properties.html
+########################
+spring:
+  application:
+    name: betting-customer
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      # A group without a committed offset (first start, or right after a reset) reads from the start
+      # of the topic. With 'latest', records published before the first partition assignment, such as
+      # a registration sent right after startup, would be skipped. Replays are deduplicated.
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # A record that can't be deserialized is handed to the error handler (dead-letter topic)
+      # instead of failing the poll loop over and over
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: "*"
+    streams:
+      application-id: ${spring.application.name}
+      properties:
+        default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+        default.value.serde: org.springframework.kafka.support.serializer.JacksonJsonSerde
+        # A record the join can't read is logged and skipped, not fatal for the stream thread
+        deserialization.exception.handler: org.apache.kafka.streams.errors.LogAndContinueExceptionHandler
+        spring.json.trusted.packages: "*"
+      state-dir: .tmp/kafka-streams/
+###################################################
+  output:
+    ansi:
+      enabled: ALWAYS
+  flyway:
+    clean-disabled: true
+    placeholders:
+      cdc-sink-url: kafka://localhost:9092
+      # Prefix for changefeed topic names; driven by app.kafka.topic-prefix
+      cdc-topic-prefix: ${app.kafka.topic-prefix}
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        connection:
+          # inverse of hikari->auto-commit
+          provider_disables_autocommit: false
+        jdbc:
+          lob:
+            non_contextual_creation: true
+          batch_size: 256
+          fetch_size: 256
+          batch_versioned_data: true
+        order_inserts: true
+        order_updates: true
+        hql:
+          bulk_id_strategy: org.hibernate.hql.spi.id.inline.CteValuesListBulkIdStrategy
+        cache:
+          use_minimal_puts: true
+          use_second_level_cache: false
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    username: root
+    password:
+    hikari:
+      # inverse of provider_disables_autocommit
+      auto-commit: true
+      # DESIGN.md, Why SERIALIZABLE
+      transaction-isolation: TRANSACTION_SERIALIZABLE
+      maximum-pool-size: 32
+      minimum-idle: 0
+      initialization-fail-timeout: -1
+      connection-timeout: 5000
+      pool-name: betting-customer
+      data-source-properties:
+        reWriteBatchedInserts: true
+        ApplicationName: ${spring.application.name}
+#############################
+logging:
+  file:
+    name: .tmp/betting-customer.log
+  pattern:
+    console: "%clr(%d{${LOG_DATEFORMAT_PATTERN:HH:mm:ss.SSS}}){faint} %clr(${LOG_LEVEL_PATTERN:%5p}) [%t] %clr([%logger{39}]){cyan} %m%n${LOG_EXCEPTION_CONVERSION_WORD:%wEx}"
+    file: "%d{${LOG_DATEFORMAT_PATTERN:yyyy-MM-dd HH:mm:ss.SSS}} ${LOG_LEVEL_PATTERN:%5p} [%t] %logger{39} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:%wEx}"
+#############################
+server:
+  port: 8090
+#############################
+app:
+  clock:
+    # Zone of the service Clock bean (booking dates)
+    zone: UTC
+  spending:
+    # Length of a spending period: aligned buckets (e.g. 10:42:00-10:43:00) computed from the service
+    # clock; a customer's spending budget applies per period. Short for demo purposes.
+    # Must be between 1 ms and the spending_period row TTL (1 day); checked at startup.
+    period: PT1M
+  saga:
+    # Registration is rolled back if both replies haven't been paired by then (longer than the join window)
+    registration-deadline: PT7M
+    reaper-interval: PT30S
+    reaper-batch: 100
+  kafka:
+    # Prefix for every saga topic, consumer group and changefeed topic.
+    # Empty for the demo; 'it_' under the integration-test profile.
+    topic-prefix: ""
+  api:
+    # The only URI the client knows, everything else is discovered by following links
+    customer-root-uri: http://localhost:8090/
+    wallet-root-uri: http://localhost:8091/
+    wagering-root-uri: http://localhost:8092/
+  idempotency:
+    # How long a record stays live after it is claimed
+    retention: 24h

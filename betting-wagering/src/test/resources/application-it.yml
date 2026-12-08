@@ -1,0 +1,36 @@
+# Integration-test profile. Activated by @IntegrationTest; never used by the demo.
+# Isolated database (wagering_it) and it_-prefixed topics, consumer groups and streams application id.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:26257/wagering_it?sslmode=disable
+    username: root
+    password:
+  kafka:
+    bootstrap-servers: localhost:9092
+    streams:
+      application-id: it_${spring.application.name}
+      # One directory per test context: a discarded context may still hold its lock when the next starts
+      state-dir: .tmp/kafka-streams-it/${random.uuid}/
+      properties:
+        # Kafka Streams doesn't leave its group on close, so the next test context's instance waits for
+        # the previous member to time out before it gets partitions (45 s by default)
+        session.timeout.ms: 6000
+        heartbeat.interval.ms: 2000
+  flyway:
+    clean-disabled: false
+    placeholders:
+      # Resolved by CockroachDB inside the compose network
+      cdc-sink-url: kafka://kafka:29092
+      # Wagering's outbox topics (placement, settlement, registration replies) get their own prefix in
+      # tests, so the wallet's and customer's integration tests never consume them: settlement requests
+      # for customers the wallet doesn't know would block its listener.
+      cdc-topic-prefix: it_wagering-out_
+app:
+  kafka:
+    topic-prefix: it_
+  saga:
+    # Tests drive the reaper themselves (SagaReaper.reap()); keep the scheduled run out of the way
+    reaper-interval: PT1H
+logging:
+  file:
+    name: .tmp/betting-wagering-it.log
