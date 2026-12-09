@@ -16,7 +16,7 @@ public class IndexController {
     @GetMapping
     public EmptyModel index() {
         return new EmptyModel()
-                .add(linkTo(methodOn(IndexController.class)
+                .add(linkTo(methodOn(getClass())
                         .index())
                         .withSelfRel())
                 .add(Link.of(ServletUriComponentsBuilder.fromCurrentContextPath()

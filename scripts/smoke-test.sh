@@ -20,6 +20,19 @@ WAGERING_URL=${WAGERING_URL:-http://localhost:8092}
 WALLET_URL=${WALLET_URL:-http://localhost:8091}
 TIMEOUT=${SMOKE_TIMEOUT:-90}
 
+generate_uuid() {
+    if command -v uuidgen >/dev/null 2>&1; then
+        uuidgen | tr '[:upper:]' '[:lower:]'
+    elif command -v powershell.exe >/dev/null 2>&1; then
+        powershell.exe -NoProfile -Command '[guid]::NewGuid().ToString()' | tr -d '\r'
+    elif [[ -r /proc/sys/kernel/random/uuid ]]; then
+        cat /proc/sys/kernel/random/uuid
+    else
+        echo "No UUID generator available" >&2
+        return 1
+    fi
+}
+
 fail() {
     echo "SMOKE FAILED: $*" >&2
     exit 1
@@ -61,7 +74,7 @@ post_created() {
     local url=$1 body=$2 headers location
     headers=$(curl -s -o /dev/null -D - -X POST "$url" \
         -H "Content-Type: application/json" \
-        -H "Idempotency-Key: $(uuidgen)" \
+        -H "Idempotency-Key: $(generate_uuid)" \
         -d "$body") || fail "POST $url: no response"
     grep -q "^HTTP/[0-9.]* 201" <<< "$headers" || fail "POST $url: expected 201, got: $(head -1 <<< "$headers")"
     location=$(grep -i '^location:' <<< "$headers" | tr -d '\r' | awk '{print $2}')
@@ -71,8 +84,8 @@ post_created() {
 register() {
     local jurisdiction=$1
     post_created "$CUSTOMER_URL/api/customer/registration" "$(jq -n \
-        --arg operatorId "$(uuidgen | tr '[:upper:]' '[:lower:]')" \
-        --arg email "smoke.$(uuidgen | cut -c1-8 | tr '[:upper:]' '[:lower:]')@betting.com" \
+        --arg operatorId "$(generate_uuid | tr '[:upper:]' '[:lower:]')" \
+        --arg email "smoke.$(generate_uuid | cut -c1-8 | tr '[:upper:]' '[:lower:]')@betting.com" \
         --arg jurisdiction "$jurisdiction" \
         '{operatorId: $operatorId, email: $email, name: "Smoke Test", jurisdiction: $jurisdiction}')"
 }

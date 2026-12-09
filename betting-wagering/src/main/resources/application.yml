@@ -34,7 +34,7 @@ spring:
   ###################################################
   output:
     ansi:
-      enabled: ALWAYS
+      enabled: NEVER
   flyway:
     clean-disabled: true
     placeholders:

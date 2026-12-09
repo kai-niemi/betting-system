@@ -16,6 +16,9 @@ public class IndexController {
     @GetMapping
     public EmptyModel index() {
         return new EmptyModel()
+                .add(linkTo(methodOn(getClass())
+                        .index())
+                        .withSelfRel())
                 .add(linkTo(methodOn(OperatorAccountController.class)
                         .findOperatorAccounts(null))
                         .withRel(LinkRelations.OPERATORS_REL)
