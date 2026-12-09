@@ -16,7 +16,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 public class JpaAuditingConfiguration {
 
     /**
-     * The single source of time for the service (auditing, spending limits, booking dates).
+     * The single source of time for the service (auditing, saga deadlines).
      * Tests replace it with a controllable clock.
      */
     @Bean

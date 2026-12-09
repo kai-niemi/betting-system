@@ -146,7 +146,9 @@ class WalletListenerIdempotencyTest {
                 await().atMost(Duration.ofSeconds(30)).until(() -> {
                     for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(500))) {
                         JsonNode node = objectMapper.readTree(record.value());
-                        if (eventId.toString().equals(node.path("event_id").asText())) {
+                        // The changefeed delivers at least once: an identical record is a redelivery,
+                        // not a reply to the next send
+                        if (eventId.toString().equals(node.path("event_id").asText()) && !replies.contains(node)) {
                             replies.add(node);
                         }
                     }

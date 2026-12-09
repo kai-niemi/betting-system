@@ -1,5 +1,5 @@
 # Integration-test profile. Activated by @IntegrationTest; never used by the demo.
-# Isolated database (wallet_it) and it_-prefixed topics, consumer groups and streams application id.
+# Isolated database (wallet_it) and it_-prefixed topics and consumer groups.
 spring:
   datasource:
     url: jdbc:postgresql://localhost:26257/wallet_it?sslmode=disable
@@ -7,10 +7,6 @@ spring:
     password:
   kafka:
     bootstrap-servers: localhost:9092
-    streams:
-      application-id: it_${spring.application.name}
-      # One directory per test context: a discarded context may still hold its lock when the next starts
-      state-dir: .tmp/kafka-streams-it/${random.uuid}/
   flyway:
     clean-disabled: false
     placeholders:

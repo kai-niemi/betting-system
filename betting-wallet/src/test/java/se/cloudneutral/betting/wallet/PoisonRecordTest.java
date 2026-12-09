@@ -108,7 +108,7 @@ class PoisonRecordTest {
         return counter == null ? 0 : counter.count();
     }
 
-    private List<String> dltKeys() {
+    private List<ConsumerRecord<String, String>> dltRecords() {
         String dlt = topic + KafkaErrorHandlingConfiguration.DLT_SUFFIX;
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
@@ -120,13 +120,11 @@ class PoisonRecordTest {
             consumer.assign(partitions);
             consumer.seekToBeginning(partitions);
             Map<TopicPartition, Long> end = consumer.endOffsets(partitions);
-            List<String> keys = new ArrayList<>();
+            List<ConsumerRecord<String, String>> records = new ArrayList<>();
             while (partitions.stream().anyMatch(p -> consumer.position(p) < end.get(p))) {
-                for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(500))) {
-                    keys.add(record.key());
-                }
+                consumer.poll(Duration.ofMillis(500)).forEach(records::add);
             }
-            return keys;
+            return records;
         }
     }
 
@@ -151,7 +149,11 @@ class PoisonRecordTest {
 
         await().atMost(Duration.ofSeconds(30)).until(() -> transactions(marker) == 1);
         assertThat(dltCount() - before).isEqualTo(3.0);
-        assertThat(dltKeys()).filteredOn(key::equals).hasSize(3);
+        // The record that couldn't be deserialized keeps its original bytes on the DLT
+        assertThat(dltRecords()).filteredOn(record -> key.equals(record.key()))
+                .extracting(ConsumerRecord::value)
+                .hasSize(3)
+                .contains("not json at all");
     }
 
     @Test
