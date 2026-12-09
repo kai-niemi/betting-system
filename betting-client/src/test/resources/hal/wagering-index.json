@@ -10,7 +10,7 @@
         "wagering:bets": {
             "href": "http://localhost:8092/api/bet{?customerId}",
             "templated": true,
-            "title": "Collection of bets"
+            "title": "Collection of placed bets, optionally for one customer"
         },
         "wagering:races": {
             "href": "http://localhost:8092/api/race",
@@ -23,7 +23,7 @@
         },
         "wagering:races-settled": {
             "href": "http://localhost:8092/api/race/settled",
-            "title": "Collection of races with settle bets"
+            "title": "Collection of races with settled bets"
         },
         "wagering:bet-placement": {
             "href": "http://localhost:8092/api/placement",
