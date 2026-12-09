@@ -26,8 +26,8 @@
         <!-- Dependency versions -->
         <spring.boot.version>4.2.0</spring.boot.version>
         <spring.shell.version>4.0.4</spring.shell.version>
-        <!-- Not managed by the Spring Boot 4.2 BOM/parent -->
-        <jacoco.version>0.8.14</jacoco.version>
+        <!-- Overrides the Spring Boot 4.2 BOM (12.x) for every Flyway module -->
+        <flyway.version>13.13.0</flyway.version>
     </properties>
 
     <inceptionYear>2026</inceptionYear>
@@ -91,6 +91,13 @@
                 <scope>import</scope>
             </dependency>
 
+            <!-- Not in the Spring Boot BOM -->
+            <dependency>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-database-cockroachdb</artifactId>
+                <version>${flyway.version}</version>
+            </dependency>
+
             <!-- Other -->
             <dependency>
                 <groupId>net.ttddyy</groupId>
@@ -124,11 +131,6 @@
                             </configuration>
                         </execution>
                     </executions>
-                </plugin>
-                <plugin>
-                    <groupId>org.jacoco</groupId>
-                    <artifactId>jacoco-maven-plugin</artifactId>
-                    <version>${jacoco.version}</version>
                 </plugin>
             </plugins>
         </pluginManagement>
@@ -166,30 +168,10 @@
                 </configuration>
             </plugin>
 
-            <!-- Coverage: report only, no check rules. -->
-            <plugin>
-                <groupId>org.jacoco</groupId>
-                <artifactId>jacoco-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>prepare-agent</id>
-                        <goals>
-                            <goal>prepare-agent</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>report</id>
-                        <goals>
-                            <goal>report</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.6.0</version>
+                <version>3.6.1</version>
                 <configuration>
                     <!-- Untagged tests run as unit tests; only integration is excluded -->
                     <excludedGroups>integration</excludedGroups>
@@ -208,27 +190,9 @@
             <build>
                 <plugins>
                     <plugin>
-                        <groupId>org.jacoco</groupId>
-                        <artifactId>jacoco-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>prepare-agent-integration</id>
-                                <goals>
-                                    <goal>prepare-agent-integration</goal>
-                                </goals>
-                            </execution>
-                            <execution>
-                                <id>report-integration</id>
-                                <goals>
-                                    <goal>report-integration</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-failsafe-plugin</artifactId>
-                        <version>3.6.0</version>
+                        <version>3.6.1</version>
                         <configuration>
                             <groups>integration</groups>
                             <includes>
