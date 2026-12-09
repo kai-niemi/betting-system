@@ -44,8 +44,9 @@ All services keep their state in their own database with [ACID](https://en.wikip
 transactions. The messages between them are journey state transitions, passed through a transactional outbox:
 change data capture (CockroachDB changefeeds with [CDC queries](https://www.cockroachlabs.com/docs/stable/cdc-queries))
 publishes the outbox to Kafka, and [Kafka Streams joins](https://kafka.apache.org/documentation/streams/) pair the
-participants' replies. The outbox makes the state change and event atomic. Changefeeds publish committed events 
-with at-least-once delivery semantics: an event can't be published and its transaction then roll back. 
+participants' replies. The outbox makes the state change and its event atomic, and changefeeds publish only 
+committed changes, so an event can't be published for a transaction that then rolls back. 
+Delivery is at least once.
 
 See [Saga Coordination](#saga-coordination) for how each journey is decided. The
 [business invariants](README.md#business-invariants) in the README say what the journeys keep true, and its
@@ -286,9 +287,9 @@ A registration's rollback can fail because another saga has temporarily taken th
 - **A pending customer gets no approved placement.** The customer service approves a placement only for an
   approved customer, checked in the transaction that claims the step, and an approved registration is final
   (both decision paths move a registration only out of `AWAITING_REPLIES`).
-- **The wallet can still book the wager.** The wallet checks the balance, not the registration, and opens the
-  account with the 250.00 welcome bonus when it handles the registration request. If the wallet processes a 
-  placement while the bonus is available, it can book the wager. If the customer
+- **The wallet can still book the wager.** The wallet checks only the balance, not the registration, so it 
+  can book a wager against the welcome bonus while the registration is pending. 
+  If the wallet processes a placement while the bonus is available, it can book the wager. If the customer
   service processes the placement while registration is still pending, it rejects it.
 - **The two rollbacks aren't ordered.** They come from different coordinators, on different topics and keys;
   the wallet handles them in separate listeners, and no transaction or lock connects them.
@@ -334,13 +335,10 @@ from booking twice; it can't bring back a message that is gone from Kafka and th
 is replaced only where a coordinator sends it again (payouts) or the reaper decides without it
 (registration, placement).
 
-**Demonstration: a lost payout confirmation.** `scripts/demo-lost-confirmation.sh` demonstrates recovery
-by re-sending against the running demo. It is a controlled demonstration: the confirmation isn't lost by Kafka;
-the script makes wagering skip it with a consumer-group offset reset while wagering is stopped. The reaper then
-re-sends the payout request with the same settlement id, the wallet confirms again without paying again, and the
-bet is settled with one payout transaction. It needs an isolated demo environment, and a run can fail to show
-recovery by re-sending (a timing window). See [Lose a payout confirmation](DEMO.md#lose-a-payout-confirmation)
-for what it changes, what it asserts and how it can fail.
+**Demonstration: a lost payout confirmation.** scripts/demo-lost-confirmation.sh shows recovery by re-sending against 
+the running demo: the confirmation is skipped with a consumer-group offset reset, the reaper re-sends the payout 
+request with the same settlement id, and the wallet confirms without paying again. See [Lose a payout confirmation](DEMO.md#lose-a-payout-confirmation)
+for how to run it.
 
 # Wallet Service
 

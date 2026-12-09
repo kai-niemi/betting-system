@@ -124,7 +124,7 @@ This starts the infrastructure only, CockroachDB (`localhost:26257`) and Kafka (
 and creates the databases. The services run on the host; see [Start the Services](#start-the-services).
 
 The single-node CockroachDB cluster needs no license key for local development. A multi-node or
-production deployment does, for example a free Enterprise Free license; see the
+production deployment does, for example an Enterprise Free license; see the
 [licensing FAQ](https://www.cockroachlabs.com/docs/stable/licensing-faqs).
 
 ## Manual Setup
@@ -379,7 +379,7 @@ them.
 
 ### Wagering
 
-- Bet wagering is only allowed on unsettled races.
+- Bets can only be placed on unsettled races.
 - A bet can have a win or loss outcome.
 - A win outcome pays the stake times the odds, plus the stake back (fractional odds: a 10.00 stake at odds 2.1 pays
   31.00).
@@ -393,7 +393,8 @@ them.
 - A rolled-back placement leaves no stake debited and no spending credits taken, once the participants have
   processed the rollback. The coordinator's `ROLLBACK` is the decision; it doesn't track the compensations (see
   [Known Limitations](#known-limitations)).
-- Every approved bet is eventually settled once its race is settled, subject to successful payout recovery.
+- Every approved bet is eventually settled once its race is settled, unless the wallet rejects its payout (see 
+  [Known Limitations](#known-limitations)).
 - A winning bet is paid at most once.
 
 ## Failure Handling
@@ -408,7 +409,8 @@ and [Recovery horizons](DESIGN.md#recovery-horizons) have the detail.
   from the saga, and coordinators change their `saga` row with a compare-and-set, so a duplicate gets the
   recorded outcome. Repeated HTTP requests are covered by the `Idempotency-Key` header for 24 hours by
   default; saga-level duplicate suppression has no such horizon. A request can arrive after its own
-  rollback (they are different records); the rollback is recorded and the late request ignored.
+  rollback (they have different record keys, so Kafka doesn't order them); the rollback is recorded and the late
+  request ignored.
 - **A crash between commit and publish.** Events go to the outbox in the same transaction and a
   changefeed publishes them, resuming from its checkpoint after a crash within the garbage-collection
   window. A rolled-back transaction publishes nothing.
@@ -418,8 +420,8 @@ and [Recovery horizons](DESIGN.md#recovery-horizons) have the detail.
   placement or registration back; an unconfirmed payout is re-sent every 2 minutes.
 - **Unknown customers or accounts.** The wallet answers `rejected` instead of failing, so the journey ends.
 - **Poison messages.** A record a listener can't process is retried twice, then published to `<topic>.DLT`.
-  An undecided journey is then rolled back by the reaper and a payout re-sent; a dead-lettered
-  compensation is not recovered.
+  An undecided registration or placement is rolled back by the reaper, and an unconfirmed payout is re-sent; 
+  a dead-lettered compensation is not recovered.
 
 ## Known Limitations
 
@@ -456,40 +458,39 @@ and [Recovery horizons](DESIGN.md#recovery-horizons) have the detail.
 
 ## Service Description
 
-A more detailed description of each service and their role and responsibilities in the system.
+A more detailed description of each service's role and responsibilities in the system.
 
 ### Customer Service
 
-The customer service orchestrates the **registration** journey. This journey is initiated by the
-customer service API endpoint.
+The customer service coordinates the **registration** journey, started from its API, and participates in **placement**.
 
-| Journey      | Forward Action                                                           | Rollback Action                                          |
-|--------------|--------------------------------------------------------------------------|----------------------------------------------------------|
-| registration | Creates a new customer account                                           | Retains the customer account                             |
-| placement    | Debits the customer spending budget if enough remains to cover the wager | Gives the bet wager back to the period it was taken from |
-| settlement   | Not a participant                                                        | Not a participant                                        |
+| Journey      | Forward Action                                                  | Rollback Action                                                |
+|--------------|-----------------------------------------------------------------|----------------------------------------------------------------|
+| registration | Coordinator: creates the customer (`PENDING`) and decides       | Coordinator: marks the customer `ROLLBACK`; the record is kept |
+| placement    | Takes spending credits if enough of the period's budget remains | Gives the credits back to the period they were taken from      |
+| settlement   | Not a participant                                               | Not a participant                                              |
 
 ### Wallet Service
 
 The wallet service does not orchestrate any journeys, only participates in them. It provides a
 financial double-entry ledger with an account plan for customer and operator accounts.
 
-| Journey      | Forward Action                                                                                                                                  | Rollback Action                                                                                |
-|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| registration | Creates a new customer account. Creates an operator account, on demand if needed. Grants a registration welcome bonus for the customer account. | Retains the customer and operator accounts. Reverts the welcome bonus grant, if it was booked. |
-| placement    | Debits the customer account with the bet wager amount.                                                                                          | Reverses the bet wager, if it was booked.                                                      |
-| settlement   | Credits the customer account with the bet winnings amount, once per bet.                                                                        | None (retried forward)                                                                         |
+| Journey      | Forward Action                                                                              | Rollback Action                                                   |
+|--------------|---------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
+| registration | Creates the customer account, and the operator account if needed. Grants the welcome bonus. | Keeps the accounts. Reverses the welcome bonus, if it was booked. |
+| placement    | Debits the customer account with the stake.                                                 | Reverses the wager, if it was booked.                             |
+| settlement   | Credits the customer account with the payout, once per bet.                                 | None (an unconfirmed payout is re-sent, never rolled back)        |
 
 ### Wagering Service
 
-The wagering service orchestrates the **bet placement** and **bet settlement** journeys. These
-journeys are initiated by the wagering service API endpoints.
+The wagering service coordinates the **placement** and **settlement** journeys, started from its API, and participates 
+in **registration**.
 
-| Journey      | Forward Action                                                                               | Rollback Action |
-|--------------|----------------------------------------------------------------------------------------------|-----------------|
-| registration | Approves the registration unless the jurisdiction is blocked                                 | Nothing         |
-| placement    | Nothing                                                                                      | Nothing         |
-| settlement   | Marks a losing bet settled; marks a winning bet settled once the wallet confirms the payout. | Nothing         |
+| Journey      | Forward Action                                                                                            | Rollback Action                            |
+|--------------|-----------------------------------------------------------------------------------------------------------|--------------------------------------------|
+| registration | Approves the registration unless the jurisdiction is blocked                                              | Nothing                                    |
+| placement    | Coordinator: creates the bet (`PENDING`) and decides                                                      | Coordinator: marks the bet `ROLLBACK`      |
+| settlement   | Coordinator: settles losing bets at once; marks a winning bet settled once the wallet confirms the payout | None (payouts are re-sent until confirmed) |
 
 ## API Testing
 

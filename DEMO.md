@@ -135,7 +135,7 @@ customer's balance.
 
 Run this only in an isolated demo environment: it changes Kafka consumer-group offsets and stops and restarts the
 wagering service. A run takes about three minutes and can fail to demonstrate recovery if the original confirmation is
-processed before wagering stops.
+processed before wagering stops. The script then exits with status 2.
 
     scripts/demo-lost-confirmation.sh
 
