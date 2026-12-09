@@ -168,16 +168,41 @@ public class WageringCommands extends AbstractShellCommand {
                 "", table.render());
     }
 
-    @Command(name = {"list", "bets"},
+    @Command(name = {"list", "customer", "bets"},
             alias = "lb",
+            group = CommandGroups.WAGERING,
+            exitStatusExceptionMapper = "commandExceptionMapper",
+            description = "List placed bets of a customer")
+    public String listPlacedBetsByCustomer(
+            @Option(longName = "limit", shortName = 'l', defaultValue = "15",
+                    description = "Maximum number of bets to list")
+            int limit,
+            @Option(longName = "customerId",
+                    description = "Customer id. The last registered customer if omitted, else all bets")
+            String customerId) {
+        return listPlacedBetsOf(limit, customerId != null ? customerId : lastCustomerId);
+    }
+
+    @Command(name = {"list", "all", "bets"},
+            alias = "lab",
             group = CommandGroups.WAGERING,
             exitStatusExceptionMapper = "commandExceptionMapper",
             description = "List all placed bets")
     public String listPlacedBets(
             @Option(longName = "limit", shortName = 'l', defaultValue = "15",
-                    description = "Maximum number of accounts to list") int limit) {
-        Representation firstPage = wageringClient.follow(wageringClient.root(),
-                WageringLinkRelations.BETS);
+                    description = "Maximum number of bets to list")
+            int limit) {
+        return listPlacedBetsOf(limit, null);
+    }
+
+    /**
+     * @param customerId the customer whose bets to list, all bets if null
+     */
+    private String listPlacedBetsOf(int limit, String customerId) {
+        // The link is templated; variables without a value are dropped, so no customer lists all bets
+        URI uri = wageringClient.root().requiredLink(WageringLinkRelations.BETS)
+                .expand(customerId != null ? Map.of("customerId", customerId) : Map.of());
+        Representation firstPage = wageringClient.get(uri);
 
         List<Representation> bets = new ArrayList<>();
         Optional<Representation> page = Optional.of(firstPage);

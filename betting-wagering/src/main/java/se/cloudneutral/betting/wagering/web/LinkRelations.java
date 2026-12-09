@@ -5,10 +5,6 @@ import org.springframework.hateoas.LinkRelation;
 public abstract class LinkRelations {
     public static final String BETS = "bets";
 
-    public static final String BETS_SETTLED = "bets-settled";
-
-    public static final String BETS_UNSETTLED = "bets-unsettled";
-
     public static final String RACES = "races";
 
     public static final String RACES_SETTLED = "races-settled";

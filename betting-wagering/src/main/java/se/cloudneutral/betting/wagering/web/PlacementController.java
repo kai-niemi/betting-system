@@ -122,6 +122,6 @@ public class PlacementController {
     }
 
     private Bet findBet(UUID id) {
-        return betService.findById(id);
+        return betService.findBetById(id);
     }
 }

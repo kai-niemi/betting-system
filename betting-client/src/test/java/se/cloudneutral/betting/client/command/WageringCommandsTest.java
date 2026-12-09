@@ -18,6 +18,7 @@ import se.cloudneutral.betting.client.hypermedia.Response;
 import se.cloudneutral.betting.client.hypermedia.Submission;
 import se.cloudneutral.betting.client.hypermedia.TestRepresentations;
 import se.cloudneutral.betting.client.hypermedia.WageringClient;
+import se.cloudneutral.betting.client.support.GenericEvent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +59,79 @@ class WageringCommandsTest {
         return new WageringCommands(client, customers(customer(APPROVED_CUSTOMER, "approved")));
     }
 
+    private static final String PLACED_BETS_HREF = "http://h/api/bet{?customerId}";
+
+    /**
+     * A client whose index has the templated placed-bets link, answering any listing with the given page.
+     */
+    private static WageringClient betsClient(Representation bets) {
+        Representation root = TestRepresentations.of("""
+                {"_links": {"%s": {"href": "%s", "templated": true}}}
+                """.formatted(WageringLinkRelations.BETS, PLACED_BETS_HREF));
+        WageringClient client = mock(WageringClient.class);
+        when(client.root()).thenReturn(root);
+        when(client.get(any(URI.class))).thenReturn(bets);
+        when(client.followIfPresent(any(), anyString())).thenReturn(Optional.empty());
+        return client;
+    }
+
+    private static WageringClient emptyBetsClient() {
+        return betsClient(TestRepresentations.of("""
+                {"page": {"totalElements": 0}}"""));
+    }
+
+    private static URI listedUri(WageringClient client) {
+        ArgumentCaptor<URI> uri = ArgumentCaptor.forClass(URI.class);
+        verify(client).get(uri.capture());
+        return uri.getValue();
+    }
+
+    private static void registered(WageringCommands commands, String customerId) {
+        commands.onLastCustomerEvent(GenericEvent.of(commands, new CustomerRegistrationEvent(
+                TestRepresentations.of("""
+                        {"id": "%s"}""".formatted(customerId)))));
+    }
+
+    @Test
+    void listBetsPassesTheGivenCustomerId() {
+        WageringClient client = emptyBetsClient();
+
+        commands(client).listPlacedBetsByCustomer(15, "c-given");
+
+        assertThat(listedUri(client)).hasToString("http://h/api/bet?customerId=c-given");
+    }
+
+    @Test
+    void listBetsWithoutCustomerIdListsTheLastRegisteredCustomersBets() {
+        WageringClient client = emptyBetsClient();
+        WageringCommands commands = commands(client);
+        registered(commands, "c-last");
+
+        commands.listPlacedBetsByCustomer(15, null);
+
+        assertThat(listedUri(client)).hasToString("http://h/api/bet?customerId=c-last");
+    }
+
+    @Test
+    void listBetsWithoutCustomerIdOrRegistrationListsAllBets() {
+        WageringClient client = emptyBetsClient();
+
+        commands(client).listPlacedBetsByCustomer(15, null);
+
+        assertThat(listedUri(client)).hasToString("http://h/api/bet");
+    }
+
+    @Test
+    void listAllBetsIgnoresTheLastRegisteredCustomer() {
+        WageringClient client = emptyBetsClient();
+        WageringCommands commands = commands(client);
+        registered(commands, "c-last");
+
+        commands.listPlacedBets(15);
+
+        assertThat(listedUri(client)).hasToString("http://h/api/bet");
+    }
+
     @Test
     void unsettledBetWithoutPayoutIsListedAsNotApplicable() {
         // Wagering omits null properties (NON_NULL), so an unsettled bet has no payout at all
@@ -68,9 +142,7 @@ class WageringCommandsTest {
                     "betType": "win", "settled": false
                 }]}, "page": {"totalElements": 1}}
                 """.formatted(WageringLinkRelations.BETS));
-        WageringClient client = mock(WageringClient.class);
-        when(client.follow(any(), eq(WageringLinkRelations.BETS))).thenReturn(bets);
-        when(client.followIfPresent(any(), anyString())).thenReturn(Optional.empty());
+        WageringClient client = betsClient(bets);
 
         String listing = commands(client).listPlacedBets(15);
 
@@ -90,9 +162,7 @@ class WageringCommandsTest {
                      "stake": {"amount": "5.00", "currency": "USD"}, "betType": "win", "settled": false}
                 ]}, "page": {"totalElements": 2}}
                 """.formatted(WageringLinkRelations.BETS));
-        WageringClient client = mock(WageringClient.class);
-        when(client.follow(any(), eq(WageringLinkRelations.BETS))).thenReturn(bets);
-        when(client.followIfPresent(any(), anyString())).thenReturn(Optional.empty());
+        WageringClient client = betsClient(bets);
 
         String listing = commands(client).listPlacedBets(15);
 

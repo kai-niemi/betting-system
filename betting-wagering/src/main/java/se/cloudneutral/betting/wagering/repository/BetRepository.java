@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import se.cloudneutral.betting.wagering.domain.Bet;
@@ -15,14 +16,17 @@ import se.cloudneutral.betting.wagering.domain.Bet;
 @Repository
 public interface BetRepository extends JpaRepository<Bet, UUID> {
     @Query(value = "select b from Bet b "
-                   + "join fetch b.race r")
+                   + "join fetch b.race r "
+                   + "order by b.insertedAt desc")
     Page<Bet> findAllBets(Pageable pageable);
 
-    @Query(value = "select b from Bet b "
-                   + "join fetch b.race r "
-                   + "where b.settled = false and b.placementStatus = 'APPROVED' "
-                   + "order by b.insertedAt desc")
-    Page<Bet> findUnsettledBets(Pageable pageable);
+    @Query("select b from Bet b "
+           + "join fetch b.race r "
+           + "where (:customerId is null or b.customerId = :customerId) "
+           + "and b.placementStatus = 'APPROVED' "
+           + "order by b.insertedAt desc")
+    Page<Bet> findPlacedBets(Pageable pageable,
+                             @Param("customerId") UUID customerId);
 
     @Query(value = "select b from Bet b "
                    + "join b.race r "
@@ -38,12 +42,6 @@ public interface BetRepository extends JpaRepository<Bet, UUID> {
     @Query(value = "select exists (select 1 from bet b join saga s on s.id = b.id and s.type = 'placement' "
                    + "where b.race_id = ?1 and s.state = 'AWAITING_REPLIES')", nativeQuery = true)
     boolean existsPlacementInFlight(UUID raceId);
-
-    @Query(value = "select b from Bet b "
-                   + "join fetch b.race r "
-                   + "where b.settled = true and b.settlementStatus = 'APPROVED' "
-                   + "order by b.insertedAt desc")
-    Page<Bet> findSettledBets(Pageable pageable);
 
     @Override
     @Query(value = "select b from Bet b "

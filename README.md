@@ -299,9 +299,15 @@ if omitted), type:
 
 Races with a placement still waiting for its replies are skipped; settle them again later.
 
-To list placed bets (the first 15, or `--limit` of them), type:
+To list the approved bets of the customer you registered last (the first 15, or `--limit` of
+them), type the command below. Add `--customerId` for another customer. With neither, it lists
+every customer's bets:
 
-    list bets
+    list customer bets
+
+To list every customer's approved bets, type:
+
+    list all bets
 
 To list races with their ids (the first 15, or `--limit` of them), type:
 

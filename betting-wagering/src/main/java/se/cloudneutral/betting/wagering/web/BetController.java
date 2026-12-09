@@ -12,6 +12,7 @@ import org.springframework.hateoas.PagedModel;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import se.cloudneutral.betting.wagering.domain.Bet;
@@ -32,27 +33,16 @@ public class BetController {
     private PagedResourcesAssembler<Bet> betPagedResourcesAssembler;
 
     @GetMapping
-    public PagedModel<BetModel> listBets(@PageableDefault(size = 15) Pageable page) {
-        return betPagedResourcesAssembler
-                .toModel(betService.findAll(page), betModelAssembler);
-    }
-
-    @GetMapping(value = "/unsettled")
-    public CollectionModel<BetModel> findAllUnSettled(@PageableDefault(size = 15) Pageable page) {
-        return betPagedResourcesAssembler
-                .toModel(betService.findUnsettledBets(page), betModelAssembler);
-    }
-
-    @GetMapping(value = "/settled")
-    public PagedModel<BetModel> findAllSettled(@PageableDefault(size = 30) Pageable page) {
-        Page<Bet> bets = betService.findSettledBets(page);
-        return betPagedResourcesAssembler
-                .toModel(bets, betModelAssembler);
+    public CollectionModel<BetModel> listPlacedBets(
+            @PageableDefault(size = 15) Pageable page,
+            @RequestParam(required = false) UUID customerId) {
+        Page<Bet> bets = betService.findPlacedBets(page, customerId);
+        return betPagedResourcesAssembler.toModel(bets, betModelAssembler);
     }
 
     @GetMapping(value = "/{id}")
     public BetModel getBet(@PathVariable("id") UUID id) {
         return betModelAssembler
-                .toModel(betService.findById(id));
+                .toModel(betService.findBetById(id));
     }
 }

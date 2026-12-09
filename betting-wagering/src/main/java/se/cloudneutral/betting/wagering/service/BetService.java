@@ -15,19 +15,14 @@ public class BetService {
     @Autowired
     private BetRepository betRepository;
 
-    public Page<Bet> findAll(Pageable page) {
-        return betRepository.findAllBets(page);
+    public Page<Bet> findPlacedBets(Pageable page, UUID customerId) {
+        if (customerId == null) {
+            return betRepository.findAllBets(page);
+        }
+        return betRepository.findPlacedBets(page, customerId);
     }
 
-    public Page<Bet> findUnsettledBets(Pageable page) {
-        return betRepository.findUnsettledBets(page);
-    }
-
-    public Page<Bet> findSettledBets(Pageable page) {
-        return betRepository.findSettledBets(page);
-    }
-
-    public Bet findById(UUID id) {
+    public Bet findBetById(UUID id) {
         return betRepository.findById(id)
                 .orElseThrow(() -> new NoSuchBetException(id.toString()));
     }

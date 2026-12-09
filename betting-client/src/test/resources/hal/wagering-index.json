@@ -8,20 +8,18 @@
             "title": "Spring boot actuators"
         },
         "wagering:bets": {
-            "href": "http://localhost:8092/api/bet",
+            "href": "http://localhost:8092/api/bet{?customerId}",
+            "templated": true,
             "title": "Collection of bets"
-        },
-        "wagering:bets-settled": {
-            "href": "http://localhost:8092/api/bet/settled",
-            "title": "Collection of settled bets"
-        },
-        "wagering:bets-unsettled": {
-            "href": "http://localhost:8092/api/bet/unsettled",
-            "title": "Collection of unsettled bets"
         },
         "wagering:races": {
             "href": "http://localhost:8092/api/race",
             "title": "Collection of races"
+        },
+        "wagering:race": {
+            "href": "http://localhost:8092/api/race/{id}",
+            "templated": true,
+            "title": "A race by id"
         },
         "wagering:races-settled": {
             "href": "http://localhost:8092/api/race/settled",
