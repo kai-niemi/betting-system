@@ -177,7 +177,11 @@ placement and settlement. The wallet only participates.
    there is no saga and no event. A winning bet gets its payout computed, a `saga` row (`AWAITING_PAYOUT`, deadline
    in 2 minutes) and a payout request with the derived settlement id.
 2. The wallet pays it once: the settlement id is the payout's transaction id, so a repeated request
-   finds the transaction and pays nothing more. An unknown account gets a `REJECTED` reply.
+   finds the booked payout in the ledger, before looking at any account, and confirms it again without
+   paying (log line `Bet payout already booked, confirmed again`). A payout not yet booked whose
+   customer or operator account is unknown gets a `REJECTED` reply; the rejection isn't recorded, so a
+   later delivery pays once the account exists. Concurrent deliveries are kept to one booking by the
+   conditional insert of the transaction (and `SERIALIZABLE`), not by the ledger lookup.
 3. A listener on `wallet-settlement` marks the bet settled (compare-and-set to `PAID`). A `REJECTED`
    reply abandons the payout instead (compare-and-set to `ABANDONED`, one log line); the bet stays
    unsettled. See [Abandoned payouts](#abandoned-payouts).
@@ -207,7 +211,8 @@ Times come from the injected `Clock`, not from the database. Finished rows are k
 
 ### Abandoned payouts
 
-The wallet rejects a payout only when it can't find the customer's account or that account's operator.
+The wallet rejects a payout only when it hasn't booked it yet and can't find the customer's account or
+that account's operator. A payout it has booked is always confirmed again, whatever the accounts' state.
 `ABANDONED` stops the automatic retries: the reaper picks up only `AWAITING_PAYOUT`. `ABANDONED` isn't
 final: a confirmation that arrives later still marks the bet settled (`ABANDONED` → `PAID`). Nothing
 resumes an abandoned payout automatically, and the demo has no operation for it: recovering one takes
@@ -353,7 +358,8 @@ The service uses the following entity model for double-entry bookkeeping of mone
   `running_balance + amount`.
 - **saga_step** - The wallet's own record of each registration and placement step it ran or compensated
   (in [V1__baseline.sql](betting-wallet/src/main/resources/db/migration/V1__baseline.sql)). Payouts need no
-  row: the settlement id is the payout's transaction id.
+  row: the settlement id is the payout's transaction id, so a redelivered payout is approved from the
+  ledger (a `bet-wager-payout` transaction under that id) before its accounts are looked up.
 
 **Which record decides.** The wallet's `saga_step` holds the outcome of a step; its transactions hold
 what was booked, keyed by the saga id, and never expire. A redelivery replies with the recorded outcome,

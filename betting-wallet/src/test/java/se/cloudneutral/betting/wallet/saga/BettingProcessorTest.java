@@ -14,6 +14,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 import se.cloudneutral.betting.api.http.BetPlacementJourney;
 import se.cloudneutral.betting.api.http.BetSettlementJourney;
@@ -23,6 +28,7 @@ import se.cloudneutral.betting.api.model.Status;
 import se.cloudneutral.betting.core.test.MutableClock;
 import se.cloudneutral.betting.wallet.domain.CustomerAccount;
 import se.cloudneutral.betting.wallet.domain.OperatorAccount;
+import se.cloudneutral.betting.wallet.domain.Transaction;
 import se.cloudneutral.betting.wallet.repository.SagaStep;
 import se.cloudneutral.betting.wallet.repository.SagaStepRepository;
 import se.cloudneutral.betting.wallet.service.AccountService;
@@ -30,6 +36,7 @@ import se.cloudneutral.betting.wallet.service.TransferIds;
 import se.cloudneutral.betting.wallet.service.TransferRequest;
 import se.cloudneutral.betting.wallet.service.TransferService;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -287,6 +294,68 @@ class BettingProcessorTest {
         verify(transferService, never()).submitTransferRequest(any());
         assertThat(result.getStatus()).isEqualTo(Status.APPROVED);
         assertThat(result.getStatusDetail()).isEqualTo("No bet payout");
+    }
+
+    private void givenBooked(UUID transactionId, String transactionType) {
+        when(transferService.findTransaction(transactionId)).thenReturn(Optional.of(Transaction.builder()
+                .withId(transactionId).withJurisdiction(JURISDICTION).withTransferType(transactionType)
+                .withBookingDate(LocalDate.now(clock)).withTransferDate(LocalDate.now(clock)).build()));
+    }
+
+    @Test
+    void bookedPayoutIsConfirmedAgainWithoutLookingAtTheAccounts() {
+        // Through the supported operations both accounts of a booked payout always exist (foreign keys),
+        // so this is shown with mocks: the confirmation must not depend on finding them again
+        BetSettlementJourney settlement = settlement("30.00");
+        givenBooked(settlement.getEventId(), "bet-wager-payout");
+
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        Logger logger = (Logger) LoggerFactory.getLogger(BettingProcessor.class);
+        logs.start();
+        logger.addAppender(logs);
+        BetSettlementJourney result;
+        try {
+            result = processor.transferPayout(settlement);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        verifyNoInteractions(accountService);
+        verify(transferService, never()).submitTransferRequest(any());
+        // The same reply as the first confirmation (the outbox row is rewritten with the same payload)
+        assertThat(result.getStatus()).isEqualTo(Status.APPROVED);
+        assertThat(result.getStatusDetail()).isEqualTo("Bet payout approved");
+        assertThat(result.getOrigin()).isEqualTo("wallet-service");
+        assertThat(logs.list).anySatisfy(event -> {
+            assertThat(event.getFormattedMessage()).startsWith("Bet payout already booked, confirmed again");
+            assertThat(event.getFormattedMessage()).contains(settlement.getEventId().toString());
+        });
+    }
+
+    @Test
+    void transactionOfAnotherTypeUnderThePayoutIdIsNotTakenForThePayout() {
+        // Ids are derived per transaction type, so this can't happen through the application; if it did,
+        // neither a confirmation nor a rejection would be true
+        BetSettlementJourney settlement = settlement("30.00");
+        givenBooked(settlement.getEventId(), "bet-wager");
+
+        assertThatThrownBy(() -> processor.transferPayout(settlement))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("bet-wager");
+        verify(transferService, never()).submitTransferRequest(any());
+    }
+
+    @Test
+    void unbookedPayoutWithAMissingAccountIsStillRejected() {
+        BetSettlementJourney settlement = settlement("30.00");
+        when(transferService.findTransaction(settlement.getEventId())).thenReturn(Optional.empty());
+        when(accountService.findCustomerAccountByForeignId(CUSTOMER_FOREIGN_ID)).thenReturn(Optional.empty());
+
+        BetSettlementJourney result = processor.transferPayout(settlement);
+
+        assertThat(result.getStatus()).isEqualTo(Status.REJECTED);
+        assertThat(result.getStatusDetail()).startsWith("No such customer account");
+        verify(transferService, never()).submitTransferRequest(any());
     }
 
     @Test

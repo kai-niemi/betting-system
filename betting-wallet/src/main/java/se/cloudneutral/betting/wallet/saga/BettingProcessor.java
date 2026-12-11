@@ -16,6 +16,7 @@ import se.cloudneutral.betting.core.annotation.OutboxOperation;
 import se.cloudneutral.betting.core.annotation.TransactionBoundary;
 import se.cloudneutral.betting.wallet.domain.CustomerAccount;
 import se.cloudneutral.betting.wallet.domain.OperatorAccount;
+import se.cloudneutral.betting.wallet.domain.Transaction;
 import se.cloudneutral.betting.wallet.repository.SagaStep;
 import se.cloudneutral.betting.wallet.repository.SagaStepRepository;
 import se.cloudneutral.betting.wallet.service.AccountService;
@@ -27,6 +28,8 @@ import se.cloudneutral.betting.wallet.service.TransferService;
 @Service
 public class BettingProcessor {
     public static final String WAGER_STEP = "placement.wager";
+
+    public static final String PAYOUT_TRANSACTION_TYPE = "bet-wager-payout";
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
@@ -229,9 +232,15 @@ public class BettingProcessor {
     }
 
     /**
-     * Pays out a winning bet, once per settlement id. An unknown customer or operator account
-     * gets a REJECTED reply instead of an exception: the coordinator abandons the payout, and the
-     * listener's partition is never blocked by retries.
+     * Pays out a winning bet, once per settlement id. A payout already booked under the settlement id
+     * is confirmed again from the ledger, before and without looking at the accounts: a booked payout
+     * is a fulfilled obligation, whatever has happened to the accounts since. An unknown customer or
+     * operator account of a payout not yet booked gets a REJECTED reply instead of an exception: the
+     * coordinator abandons the payout, and the listener's partition is never blocked by retries. That
+     * rejection isn't recorded, so a later delivery pays once the accounts exist.
+     * <p>
+     * The ledger lookup only answers redeliveries; concurrent deliveries are kept to one booking by the
+     * transfer service's conditional insert (and SERIALIZABLE), not by this check.
      */
     @TransactionBoundary
     @OutboxOperation(aggregateType = "settlement")
@@ -240,6 +249,11 @@ public class BettingProcessor {
 
         // Strictly positive: a zero payout moves nothing (Money.isPositive() means >= 0)
         if (settlement.getPayout().getAmount().signum() > 0) {
+            Optional<Transaction> booked = transferService.findTransaction(settlement.getEventId());
+            if (booked.isPresent()) {
+                return confirmBookedPayout(settlement, booked.get());
+            }
+
             Optional<CustomerAccount> optionalCustomer = accountService
                     .findCustomerAccountByForeignId(settlement.getCustomerId());
             Optional<OperatorAccount> optionalOperator = optionalCustomer
@@ -258,7 +272,7 @@ public class BettingProcessor {
             TransferRequest transferRequest = TransferRequest.builder()
                     .withId(settlement.getEventId())
                     .withJurisdiction(customerAccount.getJurisdiction())
-                    .withTransactionType("bet-wager-payout")
+                    .withTransactionType(PAYOUT_TRANSACTION_TYPE)
                     .withBookingDate(LocalDate.now(clock))
                     .withTransferDate(LocalDate.now(clock))
                     .addLeg()
@@ -285,6 +299,24 @@ public class BettingProcessor {
         settlement.setStatus(Status.APPROVED);
         settlement.setOrigin("wallet-service");
 
+        return settlement;
+    }
+
+    /**
+     * A redelivered payout request: the same reply as the first confirmation, with nothing booked. The
+     * settlement id is derived for payouts only (SagaIds.settlementIdOf), so a transaction of another
+     * type under it would be a ledger inconsistency; it fails the delivery (and dead-letters it) rather
+     * than confirm or reject a payout on its strength.
+     */
+    private BetSettlementJourney confirmBookedPayout(BetSettlementJourney settlement, Transaction booked) {
+        if (!PAYOUT_TRANSACTION_TYPE.equals(booked.getTransactionType())) {
+            throw new IllegalStateException("Transaction %s is a %s, not a payout: %s"
+                    .formatted(booked.getId(), booked.getTransactionType(), settlement));
+        }
+        settlement.setStatus(Status.APPROVED);
+        settlement.setStatusDetail("Bet payout approved");
+        logger.info("Bet payout already booked, confirmed again without booking (transaction {}): {}",
+                booked.getId(), settlement);
         return settlement;
     }
 }

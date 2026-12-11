@@ -47,6 +47,12 @@ public class DefaultTransferService implements TransferService {
 
     @Override
     @TransactionMandatory
+    public Optional<Transaction> findTransaction(UUID transactionId) {
+        return transactionRepository.findById(transactionId);
+    }
+
+    @Override
+    @TransactionMandatory
     public Transaction submitTransferRequest(TransferRequest request) {
         Assert.notNull(request.getId(), "Transfer request id (idempotency key) is null");
 

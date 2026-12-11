@@ -128,7 +128,7 @@ This demonstration shows how a payout is recovered when its confirmation isn't p
 
 The script deliberately skips the original confirmation by resetting a Kafka consumer-group offset. After the settlement
 deadline, the reaper re-sends the payout request with the same settlement id. The wallet confirms the existing payout
-without paying again.
+without paying again; its log shows `Bet payout already booked, confirmed again without booking`.
 
 The script verifies that the bet is settled through a re-sent request, with one payout transaction and one credit to the
 customer's balance.
